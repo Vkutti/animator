@@ -44,14 +44,14 @@ pub type Library {
 
 /// The library last saved in this browser, or the built-in examples when nothing
 /// usable is stored. `current` is always the name of one of `drawings`.
-/// Demo drawings from demos.gleam are merged in when missing, so the video
-/// showcase stays available even after an older library was saved.
+/// Built-in examples and demo drawings are merged in when missing, then written
+/// back to localStorage so an older saved library still shows the showcase.
 pub fn load_library() -> Library {
   case storage_get(storage_key) {
     Error(_) -> starter_library()
     Ok(raw) ->
       case decode_library(raw) {
-        Ok(library) -> ensure_demos(library)
+        Ok(library) -> persist_if_grown(library, ensure_builtins(library))
         Error(_) -> starter_library()
       }
   }
@@ -75,16 +75,27 @@ fn starter_library() -> Library {
   }
 }
 
-fn ensure_demos(library: Library) -> Library {
+fn ensure_builtins(library: Library) -> Library {
+  let builtins = list.append(examples.all, demos.all)
   let drawings =
-    list.fold(demos.all, library.drawings, fn(acc, demo) {
-      let #(name, source) = demo
+    list.fold(builtins, library.drawings, fn(acc, drawing) {
+      let #(name, source) = drawing
       case list.key_find(acc, name) {
         Ok(_) -> acc
         Error(_) -> list.append(acc, [#(name, source)])
       }
     })
   Library(..library, drawings: drawings)
+}
+
+fn persist_if_grown(before: Library, after: Library) -> Library {
+  case list.length(after.drawings) > list.length(before.drawings) {
+    True -> {
+      save_library(after)
+      after
+    }
+    False -> after
+  }
 }
 
 fn encode_library(library: Library) -> String {
