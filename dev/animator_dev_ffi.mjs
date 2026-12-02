@@ -62,23 +62,24 @@ function handleRequest(request, response) {
 // has already compiled it.
 function publish() {
   const built = "./build/dev/javascript/animator/app.mjs";
-  // New filename so GitHub Pages / browsers don't keep serving a cached bundle.
-  const bundled = "./app-demos.mjs";
   mkdirSync("public", { recursive: true });
   execSync(
-    `npx -y esbuild@0.25.5 ${built} --bundle --minify --format=esm --log-level=error --outfile=public/app-demos.mjs`,
+    `npx -y esbuild@0.25.5 ${built} --bundle --minify --format=esm --log-level=error --outfile=public/app.mjs`,
     { stdio: "inherit" },
   );
+  // Duplicate under a new name and prefer that import so stale CDN copies of app.mjs are skipped.
+  copyFileSync("public/app.mjs", "public/app-demos.mjs");
   const page = readFileSync("index.html", "utf8");
   if (!page.includes(built)) {
     console.error(`index.html no longer imports ${built}, so update it in public/index.html.`);
   }
-  writeFileSync("public/index.html", page.replace(built, bundled));
+  writeFileSync(
+    "public/index.html",
+    page.replace(built, "./app-demos.mjs"),
+  );
   copyFileSync("animator.css", "public/animator.css");
-  // Re-export so an old cached index.html that still imports ./app.mjs keeps working.
-  writeFileSync("public/app.mjs", `export * from ${JSON.stringify(bundled)};\n`);
   writeFileSync("public/.nojekyll", "");
-  console.log("Wrote index.html, animator.css, and app-demos.mjs to the public folder.");
+  console.log("Wrote index.html, animator.css, app.mjs, and app-demos.mjs to the public folder.");
 }
 
 export function start(defaultPort) {
