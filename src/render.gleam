@@ -5,49 +5,40 @@ import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import shape.{
-  type Path, type Point, Arc, Bezier, Circle, ColorLine, DashLine, FilledPolygon,
-  GlowLine, Line, Point, Polygon,
+  type Path, type Point, Arc, Bezier, Circle, ColorLine, DashLine, DustArc,
+  FilledPolygon, GlowLine, Line, Point, Polygon, PressureLine, Ribbon, SparkLine,
 }
 
-/// One path as canvas.mjs setDrawing consumes it (field by field): the
-/// polyline, stroke colour/width, and the start and end times (in tenths of a second)
-/// between which the reveal runs — so the renderer's clock needs no shape
-/// knowledge.
+/// One path as canvas.mjs setDrawing consumes it (field by field).
 pub type RenderPath {
   RenderPath(
     points: List(Point),
     thickness: Float,
     color: String,
+    // Second colour for ribbons; "" means a solid stroke.
+    color_end: String,
     start: Float,
     end: Float,
     fill: Bool,
     glow: Bool,
     dash: Bool,
-    // Some(hue) when the shape carried a hue; None for plain Line fallbacks.
+    sparkle: Bool,
+    pressure: Bool,
     hue: Option(Int),
   )
 }
 
-// ── The canvas (canvas.mjs) ───────────────────────────────────────────────────
-
-/// Replace the drawing being animated in the page's
-/// `<canvas id="animation-canvas">` element. If that element doesn't appear within
-/// about 10 seconds, this logs an error to the browser console. This keeps the
-/// current time, so a drawing that replaces a finished one appears complete. To
-/// animate it from the start, also call reset_clock.
 @external(javascript, "./canvas.mjs", "setDrawing")
 pub fn set_drawing(paths: List(RenderPath)) -> Nil
 
-/// Set the animation's speed, as a multiple of its normal speed: 1.0 is normal and
-/// is where it starts, 0.0 pauses, and a negative rate plays it backward.
-/// Time stops at the start of the drawing and when its last path finishes, so
-/// playing a finished drawing again takes a call to reset_clock.
 @external(javascript, "./canvas.mjs", "setSpeed")
 pub fn set_speed(rate: Float) -> Nil
 
-/// Jump the animation back to its start, where the canvas is empty.
 @external(javascript, "./canvas.mjs", "resetClock")
 pub fn reset_clock() -> Nil
+
+@external(javascript, "./canvas.mjs", "setLightPaint")
+pub fn set_light_paint(on: Bool) -> Nil
 
 @external(javascript, "./math_ffi.mjs", "sin")
 fn sin(radians: Float) -> Float
@@ -55,11 +46,19 @@ fn sin(radians: Float) -> Float
 @external(javascript, "./math_ffi.mjs", "cos")
 fn cos(radians: Float) -> Float
 
+@external(javascript, "./math_ffi.mjs", "atan2")
+fn atan2(y: Float, x: Float) -> Float
+
+@external(javascript, "./math_ffi.mjs", "sqrt")
+fn sqrt(x: Float) -> Float
+
 const tau = 6.283185307179586
 
 const circle_samples = 64
 
 const bezier_samples = 32
+
+const ribbon_samples = 24
 
 /// Map a hue in degrees to an HSL CSS colour.
 pub fn hue_color(hue: Int) -> String {
@@ -76,23 +75,75 @@ fn wrap_hue(hue: Int) -> Int {
 pub fn render_path(path: Path, fallback_color: String) -> RenderPath {
   case path.shape {
     Line(a, b) ->
-      styled([a, b], path, fallback_color, None, False, False, False)
+      styled(
+        [a, b],
+        path.thickness,
+        fallback_color,
+        "",
+        path,
+        None,
+        False,
+        False,
+        False,
+        False,
+        False,
+      )
 
     ColorLine(a, b, hue) ->
-      styled([a, b], path, hue_color(hue), Some(hue), False, False, False)
+      styled(
+        [a, b],
+        path.thickness,
+        hue_color(hue),
+        "",
+        path,
+        Some(hue),
+        False,
+        False,
+        False,
+        False,
+        False,
+      )
 
     GlowLine(a, b, hue) ->
-      styled([a, b], path, hue_color(hue), Some(hue), False, True, False)
+      styled(
+        [a, b],
+        path.thickness,
+        hue_color(hue),
+        "",
+        path,
+        Some(hue),
+        False,
+        True,
+        False,
+        False,
+        False,
+      )
 
     DashLine(a, b, hue) ->
-      styled([a, b], path, hue_color(hue), Some(hue), False, False, True)
+      styled(
+        [a, b],
+        path.thickness,
+        hue_color(hue),
+        "",
+        path,
+        Some(hue),
+        False,
+        False,
+        True,
+        False,
+        False,
+      )
 
     Circle(center, radius, hue) ->
       styled(
         sample_arc(center, radius, 0.0, 360.0, True),
-        path,
+        path.thickness,
         hue_color(hue),
+        "",
+        path,
         Some(hue),
+        False,
+        False,
         False,
         False,
         False,
@@ -101,9 +152,13 @@ pub fn render_path(path: Path, fallback_color: String) -> RenderPath {
     Arc(center, radius, start_deg, end_deg, hue) ->
       styled(
         sample_arc(center, radius, start_deg, end_deg, False),
-        path,
+        path.thickness,
         hue_color(hue),
+        "",
+        path,
         Some(hue),
+        False,
+        False,
         False,
         False,
         False,
@@ -112,9 +167,13 @@ pub fn render_path(path: Path, fallback_color: String) -> RenderPath {
     Bezier(a, b, c, d, hue) ->
       styled(
         sample_bezier(a, b, c, d),
-        path,
+        path.thickness,
         hue_color(hue),
+        "",
+        path,
         Some(hue),
+        False,
+        False,
         False,
         False,
         False,
@@ -123,9 +182,13 @@ pub fn render_path(path: Path, fallback_color: String) -> RenderPath {
     Polygon(points, hue) ->
       styled(
         close_ring(points),
-        path,
+        path.thickness,
         hue_color(hue),
+        "",
+        path,
         Some(hue),
+        False,
+        False,
         False,
         False,
         False,
@@ -134,12 +197,76 @@ pub fn render_path(path: Path, fallback_color: String) -> RenderPath {
     FilledPolygon(points, hue) ->
       styled(
         close_ring(points),
-        path,
+        path.thickness,
         hue_color(hue),
+        "",
+        path,
         Some(hue),
         True,
         False,
         False,
+        False,
+        False,
+      )
+
+    SparkLine(a, b, hue, density) ->
+      styled(
+        sample_line(a, b, density),
+        path.thickness,
+        hue_color(hue),
+        "",
+        path,
+        Some(hue),
+        False,
+        False,
+        False,
+        True,
+        False,
+      )
+
+    DustArc(center, radius, start_deg, end_deg, hue, density) ->
+      styled(
+        sample_arc_density(center, radius, start_deg, end_deg, density),
+        path.thickness,
+        hue_color(hue),
+        "",
+        path,
+        Some(hue),
+        False,
+        False,
+        False,
+        True,
+        False,
+      )
+
+    Ribbon(a, b, hue_a, hue_b, width) ->
+      styled(
+        sample_line(a, b, ribbon_samples),
+        int.to_float(width),
+        hue_color(hue_a),
+        hue_color(hue_b),
+        path,
+        Some(hue_a),
+        False,
+        False,
+        False,
+        False,
+        False,
+      )
+
+    PressureLine(a, b, hue) ->
+      styled(
+        sample_line(a, b, 20),
+        path.thickness,
+        hue_color(hue),
+        "",
+        path,
+        Some(hue),
+        False,
+        False,
+        False,
+        False,
+        True,
       )
   }
 }
@@ -157,34 +284,86 @@ pub fn rotate_path(
     list.map(path.points, fn(p) {
       Point(p.x *. c -. p.y *. s, p.x *. s +. p.y *. c)
     })
-  let #(color, hue) = case path.hue {
-    None -> #(path.color, None)
-    Some(h) -> {
-      let shifted = wrap_hue(h + hue_shift)
-      #(hue_color(shifted), Some(shifted))
+  recolor(RenderPath(..path, points: points), hue_shift)
+}
+
+/// Swirl points around the origin. Strength 0 leaves them alone; 100 is strong.
+pub fn polar_warp_path(path: RenderPath, strength: Int) -> RenderPath {
+  case strength <= 0 {
+    True -> path
+    False -> {
+      let k = int.to_float(strength) /. 100.0 *. 1.8
+      let points =
+        list.map(path.points, fn(p) {
+          let r = sqrt(p.x *. p.x +. p.y *. p.y)
+          let angle = atan2(p.y, p.x) +. k *. r /. 500.0
+          Point(r *. cos(angle), r *. sin(angle))
+        })
+      RenderPath(..path, points: points)
     }
   }
-  RenderPath(..path, points: points, color: color, hue: hue)
+}
+
+/// Replay a path later with a hue shift — used for echo delay.
+pub fn echo_path(
+  path: RenderPath,
+  time_shift: Float,
+  hue_shift: Int,
+) -> RenderPath {
+  recolor(
+    RenderPath(
+      ..path,
+      start: path.start +. time_shift,
+      end: path.end +. time_shift,
+    ),
+    hue_shift,
+  )
+}
+
+fn recolor(path: RenderPath, hue_shift: Int) -> RenderPath {
+  case path.hue {
+    None -> path
+    Some(h) -> {
+      let shifted = wrap_hue(h + hue_shift)
+      let end_color = case path.color_end {
+        "" -> ""
+        _ -> hue_color(wrap_hue(h + hue_shift + 40))
+      }
+      RenderPath(
+        ..path,
+        color: hue_color(shifted),
+        color_end: end_color,
+        hue: Some(shifted),
+      )
+    }
+  }
 }
 
 fn styled(
   points: List(Point),
-  path: Path,
+  thickness: Float,
   color: String,
+  color_end: String,
+  path: Path,
   hue: Option(Int),
   fill: Bool,
   glow: Bool,
   dash: Bool,
+  sparkle: Bool,
+  pressure: Bool,
 ) -> RenderPath {
   RenderPath(
     points: points,
-    thickness: path.thickness,
+    thickness: thickness,
     color: color,
+    color_end: color_end,
     start: path.start,
     end: path.end,
     fill: fill,
     glow: glow,
     dash: dash,
+    sparkle: sparkle,
+    pressure: pressure,
     hue: hue,
   )
 }
@@ -194,6 +373,14 @@ fn close_ring(points: List(Point)) -> List(Point) {
     [first, ..] -> list.append(points, [first])
     [] -> []
   }
+}
+
+fn sample_line(a: Point, b: Point, steps: Int) -> List(Point) {
+  let n = int.max(1, steps)
+  list.map(inclusive_range(0, n), fn(i) {
+    let t = int.to_float(i) /. int.to_float(n)
+    Point(a.x +. { b.x -. a.x } *. t, a.y +. { b.y -. a.y } *. t)
+  })
 }
 
 fn sample_arc(
@@ -208,8 +395,20 @@ fn sample_arc(
     True -> circle_samples
     False -> int.max(8, float.round(float.absolute_value(span) /. 6.0))
   }
-  list.map(inclusive_range(0, steps), fn(i) {
-    let t = int.to_float(i) /. int.to_float(steps)
+  sample_arc_density(center, radius, start_deg, end_deg, steps)
+}
+
+fn sample_arc_density(
+  center: Point,
+  radius: Float,
+  start_deg: Float,
+  end_deg: Float,
+  steps: Int,
+) -> List(Point) {
+  let span = end_deg -. start_deg
+  let n = int.max(2, steps)
+  list.map(inclusive_range(0, n), fn(i) {
+    let t = int.to_float(i) /. int.to_float(n)
     let deg = start_deg +. span *. t
     let rad = deg *. tau /. 360.0
     Point(center.x +. radius *. cos(rad), center.y +. radius *. sin(rad))

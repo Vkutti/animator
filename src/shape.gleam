@@ -19,6 +19,21 @@ pub type Shape {
   Bezier(a: Point, b: Point, c: Point, d: Point, hue: Int)
   Polygon(points: List(Point), hue: Int)
   FilledPolygon(points: List(Point), hue: Int)
+  // Stippled sparkle stroke; density is dots along the segment (roughly).
+  SparkLine(start: Point, end: Point, hue: Int, density: Int)
+  // Stippled sparkles along an arc.
+  DustArc(
+    center: Point,
+    radius: Float,
+    start_deg: Float,
+    end_deg: Float,
+    hue: Int,
+    density: Int,
+  )
+  // Thick band whose colour lerps from hue_a to hue_b.
+  Ribbon(start: Point, end: Point, hue_a: Int, hue_b: Int, width: Int)
+  // Line whose thickness swells in the middle (ink pressure).
+  PressureLine(start: Point, end: Point, hue: Int)
 }
 
 pub type Path {

@@ -60,6 +60,12 @@ pub type Model {
     paused: Bool,
     // Kaleidoscope sectors: 1 is off; 2/4/6/8 mirror around the origin.
     kaleidoscope: Int,
+    // How many delayed colour-shifted replays to layer (0 = off).
+    echoes: Int,
+    // Polar swirl strength 0..100.
+    polar_warp: Int,
+    // Long-exposure additive light painting.
+    light_paint: Bool,
     drawings: List(#(String, String)),
     current: String,
   )
@@ -71,6 +77,9 @@ pub type Msg {
   SetShape(String)
   SetSpeed(String)
   SetKaleidoscope(String)
+  SetEchoes(String)
+  SetPolarWarp(String)
+  ToggleLightPaint
   SelectDrawing(String)
   CreateDrawing(String)
   TogglePause
@@ -94,6 +103,9 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       speed_input: "1",
       paused: False,
       kaleidoscope: 1,
+      echoes: 0,
+      polar_warp: 0,
+      light_paint: False,
       drawings: library.drawings,
       current: library.current,
     ),
@@ -103,6 +115,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
     effect.batch([
       effect.from(fn(_) {
         render.set_speed(1.0)
+        render.set_light_paint(False)
         render.reset_clock()
       }),
       editor.mount(source, SetCode),
@@ -123,12 +136,33 @@ fn run_source(shape_slider: Int, source: String) -> Result(List(Path), String) {
   }
 }
 
-fn render_paths(paths: List(Path), sectors: Int) -> List(render.RenderPath) {
+fn render_paths(model: Model, paths: List(Path)) -> List(render.RenderPath) {
   let base = list.map(paths, fn(path) { render.render_path(path, stroke) })
-  case sectors <= 1 {
-    True -> base
-    False -> mirror_sectors(base, sectors)
+  let echoed = apply_echoes(base, model.echoes)
+  let mirrored = case model.kaleidoscope <= 1 {
+    True -> echoed
+    False -> mirror_sectors(echoed, model.kaleidoscope)
   }
+  list.map(mirrored, fn(path) { render.polar_warp_path(path, model.polar_warp) })
+}
+
+fn apply_echoes(
+  paths: List(render.RenderPath),
+  echoes: Int,
+) -> List(render.RenderPath) {
+  case echoes <= 0 {
+    True -> paths
+    False ->
+      list.flat_map(echo_indexes(echoes), fn(i) {
+        let shift = int.to_float(i) *. 6.0
+        let hue = i * 28
+        list.map(paths, fn(path) { render.echo_path(path, shift, hue) })
+      })
+  }
+}
+
+fn echo_indexes(echoes: Int) -> List(Int) {
+  sector_indexes_loop(0, echoes + 1, [])
 }
 
 fn mirror_sectors(
@@ -173,7 +207,7 @@ fn show_drawing(model: Model, paths: List(Path), restart: Bool) -> Effect(Msg) {
       True -> render.reset_clock()
       False -> Nil
     }
-    render.set_drawing(render_paths(paths, model.kaleidoscope))
+    render.set_drawing(render_paths(model, paths))
   })
 }
 
@@ -301,6 +335,41 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
             False,
           )
       }
+
+    SetEchoes(raw) ->
+      case int.parse(raw) {
+        Error(_) -> #(model, effect.none())
+        Ok(n) ->
+          apply_program(
+            Model(..model, echoes: int.clamp(n, min: 0, max: 5)),
+            False,
+          )
+      }
+
+    SetPolarWarp(raw) ->
+      case int.parse(raw) {
+        Error(_) -> #(model, effect.none())
+        Ok(n) ->
+          apply_program(
+            Model(..model, polar_warp: int.clamp(n, min: 0, max: 100)),
+            False,
+          )
+      }
+
+    ToggleLightPaint -> {
+      let on = !model.light_paint
+      let model = Model(..model, light_paint: on)
+      #(
+        model,
+        effect.batch([
+          effect.from(fn(_) { render.set_light_paint(on) }),
+          case run_source(model.shape_slider, model.source) {
+            Ok(paths) -> show_drawing(model, paths, False)
+            Error(_) -> effect.none()
+          },
+        ]),
+      )
+    }
 
     SelectDrawing(choice) ->
       case choice == new_drawing {
@@ -459,6 +528,58 @@ fn view_toolbar(model: Model) -> Element(Msg) {
         ],
       ),
     ]),
+    html.label([attr.class("control")], [
+      html.span([attr.class("control-label")], [html.text("Echoes")]),
+      html.input([
+        attr.type_("range"),
+        attr.min("0"),
+        attr.max("5"),
+        attr.step("1"),
+        attr.value(int.to_string(model.echoes)),
+        attr.attribute("data-test-id", "echoes-slider"),
+        attr.attribute("aria-label", "Echo delay count"),
+        event.on_input(SetEchoes),
+        event.on_change(SetEchoes),
+      ]),
+      html.span([attr.class("control-value")], [
+        html.text(int.to_string(model.echoes)),
+      ]),
+    ]),
+    html.label([attr.class("control")], [
+      html.span([attr.class("control-label")], [html.text("Warp")]),
+      html.input([
+        attr.type_("range"),
+        attr.min("0"),
+        attr.max("100"),
+        attr.step("1"),
+        attr.value(int.to_string(model.polar_warp)),
+        attr.attribute("data-test-id", "polar-warp-slider"),
+        attr.attribute("aria-label", "Polar warp strength"),
+        event.on_input(SetPolarWarp),
+        event.on_change(SetPolarWarp),
+      ]),
+      html.span([attr.class("control-value")], [
+        html.text(int.to_string(model.polar_warp)),
+      ]),
+    ]),
+    html.button(
+      [
+        attr.type_("button"),
+        attr.class(case model.light_paint {
+          True -> "icon-btn active-toggle"
+          False -> "icon-btn"
+        }),
+        attr.attribute("data-test-id", "light-paint-toggle"),
+        attr.attribute("title", "Light painting / long exposure"),
+        event.on_click(ToggleLightPaint),
+      ],
+      [
+        html.text(case model.light_paint {
+          True -> "Paint On"
+          False -> "Paint Off"
+        }),
+      ],
+    ),
     view_playback(model),
   ])
 }

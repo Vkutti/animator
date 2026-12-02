@@ -172,4 +172,71 @@ fn orbits(i: Int, n: Int) -> List(Path) {
 }
 ",
   ),
+  #(
+    "nebula_ribbons",
+    "fn draw(shape_slider: Int) -> List(Path) {
+  let n = 6 + shape_slider / 15
+  list.flatten([ribbons(0, n), dust(0, n), pressure_spokes(0, n)])
+}
+
+fn ribbons(i: Int, n: Int) -> List(Path) {
+  case i == n {
+    True -> []
+    False -> {
+      let a = i * 40
+      [
+        Path(Ribbon(Point(0 - 220, i * 30 - 120), Point(220, 120 - i * 30), a, complement(a), 8 + i), i * 2, i * 2 + 16, 2),
+        ..ribbons(i + 1, n)
+      ]
+    }
+  }
+}
+
+fn dust(i: Int, n: Int) -> List(Path) {
+  case i == n {
+    True -> []
+    False -> [
+      Path(DustArc(Point(0, 0), 80 + i * 35, i * 25, i * 25 + 200, i * 55, 40 + i * 4), i * 2 + 4, i * 2 + 20, 2),
+      Path(SparkLine(Point(0 - 180, i * 20), Point(180, 0 - i * 20), complement(i * 55), 28), i * 2 + 6, i * 2 + 18, 2),
+      ..dust(i + 1, n)
+    ]
+  }
+}
+
+fn pressure_spokes(i: Int, n: Int) -> List(Path) {
+  case i == n {
+    True -> []
+    False -> [
+      Path(PressureLine(Point(0, 0), Point({ i - n / 2 } * 50, 0 - 260), i * 48), 20 + i, 34 + i, 5),
+      ..pressure_spokes(i + 1, n)
+    ]
+  }
+}
+",
+  ),
+  #(
+    "light_painter",
+    "fn draw(shape_slider: Int) -> List(Path) {
+  let arms = 5 + shape_slider / 20
+  paint(0, arms)
+}
+
+fn paint(i: Int, n: Int) -> List(Path) {
+  case i == n {
+    True -> []
+    False -> {
+      let hue = i * 360 / n
+      let tip = Point({ i - n / 2 } * 55, 0 - 300 + i * 8)
+      [
+        Path(SparkLine(Point(0, 280), tip, hue, 36), i * 3, i * 3 + 18, 3),
+        Path(Ribbon(Point(0 - 40, 200), tip, hue, complement(hue), 10), i * 3 + 2, i * 3 + 20, 2),
+        Path(PressureLine(Point(40, 200), tip, complement(hue)), i * 3 + 4, i * 3 + 22, 4),
+        Path(DustArc(Point(0, 0), 120 + i * 20, i * 30, i * 30 + 160, hue + 60, 50), i * 3 + 6, i * 3 + 24, 2),
+        ..paint(i + 1, n)
+      ]
+    }
+  }
+}
+",
+  ),
 ]

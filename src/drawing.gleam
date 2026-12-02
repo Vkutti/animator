@@ -11,7 +11,8 @@ import gleam/result
 import limits
 import shape.{
   type Path, type Point, type Shape, Arc, Bezier, Circle, ColorLine, DashLine,
-  FilledPolygon, GlowLine, Line, Path, Point, Polygon,
+  DustArc, FilledPolygon, GlowLine, Line, Path, Point, Polygon, PressureLine,
+  Ribbon, SparkLine,
 }
 
 /// Call the program's draw function on shape_slider, returning its list of
@@ -22,9 +23,6 @@ pub fn try_draw(
 ) -> Result(List(Path), EvalError) {
   case evaluator.run("draw", [VInt(shape_slider)], global) {
     Ok(VList(items)) ->
-      // The step allowance bounds what evaluation can build, but the
-      // renderer redraws every path each frame, so a finished drawing is
-      // also capped.
       case list.length(items) > limits.path_limit {
         True -> Error(PathLimit)
         False -> list.try_map(items, to_path)
@@ -93,6 +91,35 @@ fn to_shape(v: Value) -> Result(Shape, EvalError) {
     VData("FilledPolygon", [points, VInt(hue)]) -> {
       use pts <- result.try(to_points(points))
       Ok(FilledPolygon(pts, hue))
+    }
+    VData("SparkLine", [start, end, VInt(hue), VInt(density)]) -> {
+      use a <- result.try(to_point(start))
+      use b <- result.try(to_point(end))
+      Ok(SparkLine(a, b, hue, int.max(2, density)))
+    }
+    VData(
+      "DustArc",
+      [center, VInt(radius), VInt(a0), VInt(a1), VInt(hue), VInt(density)],
+    ) -> {
+      use c <- result.try(to_point(center))
+      Ok(DustArc(
+        c,
+        int.to_float(radius),
+        int.to_float(a0),
+        int.to_float(a1),
+        hue,
+        int.max(2, density),
+      ))
+    }
+    VData("Ribbon", [start, end, VInt(hue_a), VInt(hue_b), VInt(width)]) -> {
+      use a <- result.try(to_point(start))
+      use b <- result.try(to_point(end))
+      Ok(Ribbon(a, b, hue_a, hue_b, int.max(1, width)))
+    }
+    VData("PressureLine", [start, end, VInt(hue)]) -> {
+      use a <- result.try(to_point(start))
+      use b <- result.try(to_point(end))
+      Ok(PressureLine(a, b, hue))
     }
     _ -> Error(BadDrawing("a Path's shape must be a recognized shape"))
   }

@@ -132,8 +132,7 @@ fn read_drawings(
             True -> {
               // slice, not drop_start: on JavaScript drop_start counts UTF-8
               // bytes, so a non-ASCII source would swallow the separator.
-              let rest =
-                string.slice(rest, len, string.length(rest) - len)
+              let rest = string.slice(rest, len, string.length(rest) - len)
               case string.starts_with(rest, "\n") {
                 False -> Error(Nil)
                 True ->

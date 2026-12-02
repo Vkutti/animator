@@ -76,6 +76,14 @@ fn functions() -> List(RefEntry) {
     RefEntry("random(min: Int, max: Int) -> Int", "a random int in [min, max)"),
     RefEntry("abs(n: Int) -> Int", "the absolute value of `n`"),
     RefEntry(
+      "complement(hue: Int) -> Int",
+      "opposite hue on the colour wheel (hue + 180)",
+    ),
+    RefEntry(
+      "triad(hue: Int) -> List(Int)",
+      "three equally spaced hues: [h, h+120, h+240]",
+    ),
+    RefEntry(
       "Point(x: Int, y: Int)",
       "a point on the canvas: (0, 0) is the center, x and y run from -500 to 500, and y grows downward",
     ),
@@ -106,6 +114,22 @@ fn functions() -> List(RefEntry) {
       "a stroked polygon (needs ≥ 3 points)",
     ),
     RefEntry("FilledPolygon(points: List(Point), hue: Int)", "a filled polygon"),
+    RefEntry(
+      "SparkLine(start, end, hue, density)",
+      "stippled sparkles along a segment",
+    ),
+    RefEntry(
+      "DustArc(center, radius, a0, a1, hue, density)",
+      "stippled sparkles along an arc",
+    ),
+    RefEntry(
+      "Ribbon(start, end, hue_a, hue_b, width)",
+      "thick gradient band from hue_a to hue_b",
+    ),
+    RefEntry(
+      "PressureLine(start, end, hue)",
+      "line whose thickness swells in the middle",
+    ),
     RefEntry(
       "Path(shape, start: Int, end: Int, thickness: Int)",
       "draws a shape between times `start` and `end`, in 1/10 s (end <= start draws it instantly)",

@@ -1,23 +1,22 @@
-Colored Curves, Stroke Styles, and Kaleidoscope
+Colored Curves, Stroke Styles, Kaleidoscope, and Light Studio
 
 This extension turns the animator from a single-color line drawer into a small
-studio for colored geometry. Draw functions can build ColorLine, GlowLine, and
-DashLine segments, each carrying an integer hue from 0 to 360 that becomes an
-HSL stroke color. Circles, arcs, and cubic Bezier curves are first-class Shape
-variants, so programs can animate smooth orbits and ribbons instead of only
-straight edges. Polygons and FilledPolygons take a list of Points plus a hue,
-letting users outline stained-glass shapes or fill them solidly while the
-reveal animation still runs along the boundary.
+studio for colored geometry and atmospheric effects. Draw functions can build
+ColorLine, GlowLine, and DashLine segments, each carrying an integer hue from
+0 to 360 that becomes an HSL stroke color. Circles, arcs, and cubic Bezier
+curves are first-class Shape variants, so programs can animate smooth orbits
+and ribbons instead of only straight edges. Polygons and FilledPolygons take a
+list of Points plus a hue, letting users outline stained-glass shapes or fill
+them solidly while the reveal animation still runs along the boundary.
 
-Stroke styles are part of the language rather than a hidden app setting: glow
-lines bloom with a soft shadow on the canvas, and dashed lines use a patterned
-stroke so overlapping layers stay readable. The app keeps the original Line
-constructor unchanged for Gradescope compatibility; when a shape has no hue,
-the cream fallback color is used.
+SparkLine and DustArc stipple sparkles along segments and arcs. Ribbon draws a
+thick band that lerps between two hues. PressureLine swells thickness in the
+middle like ink pressure. Built-ins complement(hue) and triad(hue) return
+related hues so drawings stay colour-harmonious without hand-picking numbers.
 
-On top of the language, a kaleidoscope control mirrors the finished drawing
-around the origin into 2, 4, 6, or 8 sectors (1 leaves mirroring off). Each
-sector rotates the path points and shifts their hues, so a single draw function
-becomes a symmetric composition without changing draw's arity or breaking
-existing examples. Together, colored curves, fills, styled strokes, and
-kaleidoscope mirroring make the editor feel like a programmable light show.
+UI effects layer on top without changing draw's arity: kaleidoscope mirrors
+into 2/4/6/8 sectors with hue shifts; echoes replay paths with time and colour
+delay; polar warp swirls points around the origin; light painting fades the
+canvas slowly and composites new ink additively for long-exposure trails.
+Together these make programmable light shows that feel unique on Gradescope
+and in the course gallery.

@@ -38,6 +38,10 @@ pub const constructors: List(Constructor) = [
   #("Bezier", ["a", "b", "c", "d", "hue"]),
   #("Polygon", ["points", "hue"]),
   #("FilledPolygon", ["points", "hue"]),
+  #("SparkLine", ["start", "end", "hue", "density"]),
+  #("DustArc", ["center", "radius", "start_deg", "end_deg", "hue", "density"]),
+  #("Ribbon", ["start", "end", "hue_a", "hue_b", "width"]),
+  #("PressureLine", ["start", "end", "hue"]),
   #("Path", ["shape", "start", "end", "thickness"]),
 ]
 
