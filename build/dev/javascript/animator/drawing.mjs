@@ -21,12 +21,16 @@ import {
   Circle,
   ColorLine,
   DashLine,
+  DustArc,
   FilledPolygon,
   GlowLine,
   Line,
   Path,
   Point,
   Polygon,
+  PressureLine,
+  Ribbon,
+  SparkLine,
 } from "./shape.mjs";
 
 function to_point(v) {
@@ -210,6 +214,19 @@ function to_shape(v) {
                     new BadDrawing("a Path's shape must be a recognized shape"),
                   );
                 }
+              } else if ($5 === "PressureLine") {
+                let start = $.head;
+                let end = $1.head;
+                let hue = $4[0];
+                return $result.try$(
+                  to_point(start),
+                  (a) => {
+                    return $result.try$(
+                      to_point(end),
+                      (b) => { return new Ok(new PressureLine(a, b, hue)); },
+                    );
+                  },
+                );
               } else {
                 return new Error(
                   new BadDrawing("a Path's shape must be a recognized shape"),
@@ -223,81 +240,200 @@ function to_shape(v) {
           } else {
             let $4 = $3.tail;
             if ($4 instanceof $Empty) {
-              return new Error(
-                new BadDrawing("a Path's shape must be a recognized shape"),
-              );
-            } else if ($4.tail instanceof $Empty) {
-              let $5 = $4.head;
+              let $5 = $2.head;
               if ($5 instanceof VInt) {
-                let $6 = $1.head;
+                let $6 = $3.head;
+                if ($6 instanceof VInt && v.tag === "SparkLine") {
+                  let start = $.head;
+                  let end = $1.head;
+                  let hue = $5[0];
+                  let density = $6[0];
+                  return $result.try$(
+                    to_point(start),
+                    (a) => {
+                      return $result.try$(
+                        to_point(end),
+                        (b) => {
+                          return new Ok(
+                            new SparkLine(a, b, hue, $int.max(2, density)),
+                          );
+                        },
+                      );
+                    },
+                  );
+                } else {
+                  return new Error(
+                    new BadDrawing("a Path's shape must be a recognized shape"),
+                  );
+                }
+              } else {
+                return new Error(
+                  new BadDrawing("a Path's shape must be a recognized shape"),
+                );
+              }
+            } else {
+              let $5 = $4.tail;
+              if ($5 instanceof $Empty) {
+                let $6 = $4.head;
                 if ($6 instanceof VInt) {
                   let $7 = $2.head;
                   if ($7 instanceof VInt) {
                     let $8 = $3.head;
                     if ($8 instanceof VInt) {
-                      let $9 = v.tag;
-                      if ($9 === "Arc") {
-                        let center = $.head;
-                        let hue = $5[0];
-                        let radius = $6[0];
-                        let a0 = $7[0];
-                        let a1 = $8[0];
-                        return $result.try$(
-                          to_point(center),
-                          (c) => {
-                            return new Ok(
-                              new Arc(
-                                c,
-                                $int.to_float(radius),
-                                $int.to_float(a0),
-                                $int.to_float(a1),
-                                hue,
-                              ),
-                            );
-                          },
-                        );
-                      } else if ($9 === "Bezier") {
-                        let a = $.head;
-                        let b = $6;
-                        let c = $7;
-                        let d = $8;
-                        let hue = $5[0];
-                        return $result.try$(
-                          to_point(a),
-                          (p0) => {
-                            return $result.try$(
-                              to_point(b),
-                              (p1) => {
-                                return $result.try$(
-                                  to_point(c),
-                                  (p2) => {
-                                    return $result.try$(
-                                      to_point(d),
-                                      (p3) => {
-                                        return new Ok(
-                                          new Bezier(p0, p1, p2, p3, hue),
-                                        );
-                                      },
-                                    );
-                                  },
-                                );
-                              },
-                            );
-                          },
-                        );
+                      let $9 = $1.head;
+                      if ($9 instanceof VInt) {
+                        let $10 = v.tag;
+                        if ($10 === "Arc") {
+                          let center = $.head;
+                          let hue = $6[0];
+                          let a0 = $7[0];
+                          let a1 = $8[0];
+                          let radius = $9[0];
+                          return $result.try$(
+                            to_point(center),
+                            (c) => {
+                              return new Ok(
+                                new Arc(
+                                  c,
+                                  $int.to_float(radius),
+                                  $int.to_float(a0),
+                                  $int.to_float(a1),
+                                  hue,
+                                ),
+                              );
+                            },
+                          );
+                        } else if ($10 === "Bezier") {
+                          let a = $.head;
+                          let b = $9;
+                          let c = $7;
+                          let d = $8;
+                          let hue = $6[0];
+                          return $result.try$(
+                            to_point(a),
+                            (p0) => {
+                              return $result.try$(
+                                to_point(b),
+                                (p1) => {
+                                  return $result.try$(
+                                    to_point(c),
+                                    (p2) => {
+                                      return $result.try$(
+                                        to_point(d),
+                                        (p3) => {
+                                          return new Ok(
+                                            new Bezier(p0, p1, p2, p3, hue),
+                                          );
+                                        },
+                                      );
+                                    },
+                                  );
+                                },
+                              );
+                            },
+                          );
+                        } else if ($10 === "Ribbon") {
+                          let start = $.head;
+                          let end = $9;
+                          let width = $6[0];
+                          let hue_a = $7[0];
+                          let hue_b = $8[0];
+                          return $result.try$(
+                            to_point(start),
+                            (a) => {
+                              return $result.try$(
+                                to_point(end),
+                                (b) => {
+                                  return new Ok(
+                                    new Ribbon(
+                                      a,
+                                      b,
+                                      hue_a,
+                                      hue_b,
+                                      $int.max(1, width),
+                                    ),
+                                  );
+                                },
+                              );
+                            },
+                          );
+                        } else {
+                          return new Error(
+                            new BadDrawing(
+                              "a Path's shape must be a recognized shape",
+                            ),
+                          );
+                        }
                       } else {
-                        return new Error(
-                          new BadDrawing(
-                            "a Path's shape must be a recognized shape",
-                          ),
-                        );
+                        let $10 = v.tag;
+                        if ($10 === "Bezier") {
+                          let a = $.head;
+                          let b = $9;
+                          let c = $7;
+                          let d = $8;
+                          let hue = $6[0];
+                          return $result.try$(
+                            to_point(a),
+                            (p0) => {
+                              return $result.try$(
+                                to_point(b),
+                                (p1) => {
+                                  return $result.try$(
+                                    to_point(c),
+                                    (p2) => {
+                                      return $result.try$(
+                                        to_point(d),
+                                        (p3) => {
+                                          return new Ok(
+                                            new Bezier(p0, p1, p2, p3, hue),
+                                          );
+                                        },
+                                      );
+                                    },
+                                  );
+                                },
+                              );
+                            },
+                          );
+                        } else if ($10 === "Ribbon") {
+                          let start = $.head;
+                          let end = $9;
+                          let width = $6[0];
+                          let hue_a = $7[0];
+                          let hue_b = $8[0];
+                          return $result.try$(
+                            to_point(start),
+                            (a) => {
+                              return $result.try$(
+                                to_point(end),
+                                (b) => {
+                                  return new Ok(
+                                    new Ribbon(
+                                      a,
+                                      b,
+                                      hue_a,
+                                      hue_b,
+                                      $int.max(1, width),
+                                    ),
+                                  );
+                                },
+                              );
+                            },
+                          );
+                        } else {
+                          return new Error(
+                            new BadDrawing(
+                              "a Path's shape must be a recognized shape",
+                            ),
+                          );
+                        }
                       }
                     } else if (v.tag === "Bezier") {
                       let a = $.head;
-                      let b = $6;
+                      let b = $1.head;
                       let c = $7;
                       let d = $8;
-                      let hue = $5[0];
+                      let hue = $6[0];
                       return $result.try$(
                         to_point(a),
                         (p0) => {
@@ -330,10 +466,10 @@ function to_shape(v) {
                     }
                   } else if (v.tag === "Bezier") {
                     let a = $.head;
-                    let b = $6;
+                    let b = $1.head;
                     let c = $7;
                     let d = $3.head;
-                    let hue = $5[0];
+                    let hue = $6[0];
                     return $result.try$(
                       to_point(a),
                       (p0) => {
@@ -364,33 +500,71 @@ function to_shape(v) {
                       ),
                     );
                   }
-                } else if (v.tag === "Bezier") {
-                  let a = $.head;
-                  let b = $6;
-                  let c = $2.head;
-                  let d = $3.head;
-                  let hue = $5[0];
-                  return $result.try$(
-                    to_point(a),
-                    (p0) => {
-                      return $result.try$(
-                        to_point(b),
-                        (p1) => {
+                } else {
+                  return new Error(
+                    new BadDrawing("a Path's shape must be a recognized shape"),
+                  );
+                }
+              } else if ($5.tail instanceof $Empty) {
+                let $6 = $1.head;
+                if ($6 instanceof VInt) {
+                  let $7 = $2.head;
+                  if ($7 instanceof VInt) {
+                    let $8 = $3.head;
+                    if ($8 instanceof VInt) {
+                      let $9 = $4.head;
+                      if ($9 instanceof VInt) {
+                        let $10 = $5.head;
+                        if ($10 instanceof VInt && v.tag === "DustArc") {
+                          let center = $.head;
+                          let radius = $6[0];
+                          let a0 = $7[0];
+                          let a1 = $8[0];
+                          let hue = $9[0];
+                          let density = $10[0];
                           return $result.try$(
-                            to_point(c),
-                            (p2) => {
-                              return $result.try$(
-                                to_point(d),
-                                (p3) => {
-                                  return new Ok(new Bezier(p0, p1, p2, p3, hue));
-                                },
+                            to_point(center),
+                            (c) => {
+                              return new Ok(
+                                new DustArc(
+                                  c,
+                                  $int.to_float(radius),
+                                  $int.to_float(a0),
+                                  $int.to_float(a1),
+                                  hue,
+                                  $int.max(2, density),
+                                ),
                               );
                             },
                           );
-                        },
+                        } else {
+                          return new Error(
+                            new BadDrawing(
+                              "a Path's shape must be a recognized shape",
+                            ),
+                          );
+                        }
+                      } else {
+                        return new Error(
+                          new BadDrawing(
+                            "a Path's shape must be a recognized shape",
+                          ),
+                        );
+                      }
+                    } else {
+                      return new Error(
+                        new BadDrawing(
+                          "a Path's shape must be a recognized shape",
+                        ),
                       );
-                    },
-                  );
+                    }
+                  } else {
+                    return new Error(
+                      new BadDrawing(
+                        "a Path's shape must be a recognized shape",
+                      ),
+                    );
+                  }
                 } else {
                   return new Error(
                     new BadDrawing("a Path's shape must be a recognized shape"),
@@ -401,10 +575,6 @@ function to_shape(v) {
                   new BadDrawing("a Path's shape must be a recognized shape"),
                 );
               }
-            } else {
-              return new Error(
-                new BadDrawing("a Path's shape must be a recognized shape"),
-              );
             }
           }
         }

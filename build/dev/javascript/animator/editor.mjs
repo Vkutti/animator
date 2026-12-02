@@ -120,6 +120,14 @@ function functions() {
     ),
     new RefEntry("abs(n: Int) -> Int", "the absolute value of `n`"),
     new RefEntry(
+      "complement(hue: Int) -> Int",
+      "opposite hue on the colour wheel (hue + 180)",
+    ),
+    new RefEntry(
+      "triad(hue: Int) -> List(Int)",
+      "three equally spaced hues: [h, h+120, h+240]",
+    ),
+    new RefEntry(
       "Point(x: Int, y: Int)",
       "a point on the canvas: (0, 0) is the center, x and y run from -500 to 500, and y grows downward",
     ),
@@ -152,6 +160,22 @@ function functions() {
     new RefEntry(
       "FilledPolygon(points: List(Point), hue: Int)",
       "a filled polygon",
+    ),
+    new RefEntry(
+      "SparkLine(start, end, hue, density)",
+      "stippled sparkles along a segment",
+    ),
+    new RefEntry(
+      "DustArc(center, radius, a0, a1, hue, density)",
+      "stippled sparkles along an arc",
+    ),
+    new RefEntry(
+      "Ribbon(start, end, hue_a, hue_b, width)",
+      "thick gradient band from hue_a to hue_b",
+    ),
+    new RefEntry(
+      "PressureLine(start, end, hue)",
+      "line whose thickness swells in the middle",
     ),
     new RefEntry(
       "Path(shape, start: Int, end: Int, thickness: Int)",

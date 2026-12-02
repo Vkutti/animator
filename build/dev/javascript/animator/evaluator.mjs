@@ -396,6 +396,52 @@ export const constructors = /* @__PURE__ */ toList([
     /* @__PURE__ */ listPrepend("points", listPrepend("hue", $List$Empty$const)),
   ],
   [
+    "SparkLine",
+    /* @__PURE__ */ listPrepend(
+      "start",
+      listPrepend(
+        "end",
+        listPrepend("hue", listPrepend("density", $List$Empty$const)),
+      ),
+    ),
+  ],
+  [
+    "DustArc",
+    /* @__PURE__ */ listPrepend(
+      "center",
+      listPrepend(
+        "radius",
+        listPrepend(
+          "start_deg",
+          listPrepend(
+            "end_deg",
+            listPrepend("hue", listPrepend("density", $List$Empty$const)),
+          ),
+        ),
+      ),
+    ),
+  ],
+  [
+    "Ribbon",
+    /* @__PURE__ */ listPrepend(
+      "start",
+      listPrepend(
+        "end",
+        listPrepend(
+          "hue_a",
+          listPrepend("hue_b", listPrepend("width", $List$Empty$const)),
+        ),
+      ),
+    ),
+  ],
+  [
+    "PressureLine",
+    /* @__PURE__ */ listPrepend(
+      "start",
+      listPrepend("end", listPrepend("hue", $List$Empty$const)),
+    ),
+  ],
+  [
     "Path",
     /* @__PURE__ */ listPrepend(
       "shape",

@@ -36,7 +36,19 @@ export const all = /* @__PURE__ */ listPrepend(
                 "glow_orbits",
                 "fn draw(shape_slider: Int) -> List(Path) {\n  let rings = 4 + shape_slider / 25\n  orbits(0, rings)\n}\n\nfn orbits(i: Int, n: Int) -> List(Path) {\n  case i == n {\n    True -> [\n      Path(GlowLine(Point(-20, 0), Point(20, 0), 50), 0, 8, 4),\n      Path(GlowLine(Point(0, -20), Point(0, 20), 50), 0, 8, 4),\n    ]\n    False -> {\n      let r = 60 + i * 55\n      let hue = i * 70\n      [\n        Path(Circle(Point(0, 0), r, hue), i * 3, i * 3 + 14, 2),\n        Path(Arc(Point(0, 0), r - 20, i * 40, i * 40 + 220, hue + 40), i * 3 + 2, i * 3 + 16, 4),\n        Path(GlowLine(Point(r, 0), Point(0, r), hue + 20), i * 3 + 4, i * 3 + 12, 3),\n        ..orbits(i + 1, n)\n      ]\n    }\n  }\n}\n",
               ],
-              $List$Empty$const,
+              listPrepend(
+                [
+                  "nebula_ribbons",
+                  "fn draw(shape_slider: Int) -> List(Path) {\n  let n = 6 + shape_slider / 15\n  list.flatten([ribbons(0, n), dust(0, n), pressure_spokes(0, n)])\n}\n\nfn ribbons(i: Int, n: Int) -> List(Path) {\n  case i == n {\n    True -> []\n    False -> {\n      let a = i * 40\n      [\n        Path(Ribbon(Point(0 - 220, i * 30 - 120), Point(220, 120 - i * 30), a, complement(a), 8 + i), i * 2, i * 2 + 16, 2),\n        ..ribbons(i + 1, n)\n      ]\n    }\n  }\n}\n\nfn dust(i: Int, n: Int) -> List(Path) {\n  case i == n {\n    True -> []\n    False -> [\n      Path(DustArc(Point(0, 0), 80 + i * 35, i * 25, i * 25 + 200, i * 55, 40 + i * 4), i * 2 + 4, i * 2 + 20, 2),\n      Path(SparkLine(Point(0 - 180, i * 20), Point(180, 0 - i * 20), complement(i * 55), 28), i * 2 + 6, i * 2 + 18, 2),\n      ..dust(i + 1, n)\n    ]\n  }\n}\n\nfn pressure_spokes(i: Int, n: Int) -> List(Path) {\n  case i == n {\n    True -> []\n    False -> [\n      Path(PressureLine(Point(0, 0), Point({ i - n / 2 } * 50, 0 - 260), i * 48), 20 + i, 34 + i, 5),\n      ..pressure_spokes(i + 1, n)\n    ]\n  }\n}\n",
+                ],
+                listPrepend(
+                  [
+                    "light_painter",
+                    "fn draw(shape_slider: Int) -> List(Path) {\n  let arms = 5 + shape_slider / 20\n  paint(0, arms)\n}\n\nfn paint(i: Int, n: Int) -> List(Path) {\n  case i == n {\n    True -> []\n    False -> {\n      let hue = i * 360 / n\n      let tip = Point({ i - n / 2 } * 55, 0 - 300 + i * 8)\n      [\n        Path(SparkLine(Point(0, 280), tip, hue, 36), i * 3, i * 3 + 18, 3),\n        Path(Ribbon(Point(0 - 40, 200), tip, hue, complement(hue), 10), i * 3 + 2, i * 3 + 20, 2),\n        Path(PressureLine(Point(40, 200), tip, complement(hue)), i * 3 + 4, i * 3 + 22, 4),\n        Path(DustArc(Point(0, 0), 120 + i * 20, i * 30, i * 30 + 160, hue + 60, 50), i * 3 + 6, i * 3 + 24, 2),\n        ..paint(i + 1, n)\n      ]\n    }\n  }\n}\n",
+                  ],
+                  $List$Empty$const,
+                ),
+              ),
             ),
           ),
         ),

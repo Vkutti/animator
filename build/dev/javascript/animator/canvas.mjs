@@ -1,33 +1,18 @@
-// The canvas animation loop. The renderer is kept out of Lustre's virtual DOM:
-// Gleam computes the full curve of every path once (whenever the code or
-// `shape_slider` changes) and pushes it here via `setDrawing`. A single
-// requestAnimationFrame loop owns the clock and, each frame, reveals a growing
-// prefix of the precomputed points straight to the 2D context. So per frame
-// there is no geometry work and no vdom diffing — just canvas strokes — which
-// is what lets many paths animate at high frames per second.
-//
-// Values cross the Gleam/JS boundary directly — no JSON: a Gleam record arrives
-// as an object with named fields, and a Gleam list is iterable.
-
+// The canvas animation loop. Gleam pushes RenderPaths here via setDrawing.
 
 let canvas = null;
 let ctx = null;
-// { paths: [{ pts: Float64Array [x0,y0,...], thickness, color, start, end }] }
 let drawing = null;
-let rate = 1; // a multiple of normal speed; negative plays the drawing backward
-let clock = 0; // the drawing's time, in tenths of a second, in [0, endClock]
+let rate = 1;
+let clock = 0;
 let lastTs = 0;
 let running = false;
 let framesWithoutCanvas = 0;
+let lightPaint = false;
 
 const TENTHS_PER_SECOND = 10;
-// How many frames (about 10 seconds' worth) to wait for the canvas to appear
-// before reporting that it hasn't.
 const MAX_FRAMES_WITHOUT_CANVAS = 600;
 
-// Replace the drawing being animated. `pathList` is the List(RenderPath) built
-// by render.gleam; each path's points are packed into a flat Float64Array so
-// the per-frame draw loop touches only contiguous numbers.
 export function setDrawing(pathList) {
   const paths = [];
   for (const p of pathList) {
@@ -37,17 +22,16 @@ export function setDrawing(pathList) {
       pts: new Float64Array(flat),
       thickness: p.thickness,
       color: p.color,
+      colorEnd: p.color_end || "",
       start: p.start,
       end: p.end,
       fill: !!p.fill,
       glow: !!p.glow,
       dash: !!p.dash,
+      sparkle: !!p.sparkle,
+      pressure: !!p.pressure,
     });
   }
-  // Keep the current clock across drawing swaps: dragging the shape slider on an
-  // already-finished drawing shows the new shape complete, rather than restarting.
-  // `endClock` is the moment the last path finishes drawing, past which the frame
-  // loop holds time still (see frame).
   drawing = { paths, endClock: drawingEndClock(paths) };
   if (!running) {
     running = true;
@@ -56,10 +40,6 @@ export function setDrawing(pathList) {
   }
 }
 
-// The clock at which every path has fully drawn — the largest per-path finish
-// time (u = 1). A path finishes at its `end` time, or right at `start` when it
-// has no positive duration (end ≤ start, an instant path). An empty drawing
-// has nothing to finish, so time runs on unbounded (Infinity).
 function drawingEndClock(paths) {
   let end = Infinity;
   for (const p of paths) {
@@ -73,28 +53,35 @@ export function setSpeed(r) {
   rate = r;
 }
 
-// Jump the animation back to the start (empty canvas).
 export function resetClock() {
   clock = 0;
+  // Wipe long-exposure residue so a restart starts from a clean plate.
+  if (canvas && ctx) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+}
+
+export function setLightPaint(on) {
+  lightPaint = !!on;
+  if (!lightPaint && canvas && ctx) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
+  }
 }
 
 function frame(ts) {
-  // Cap dt so a backgrounded/paused tab can't jump the clock far ahead.
   const dt = Math.min((ts - lastTs) / 1000, 0.1);
   lastTs = ts;
-  // The clock runs forward, each path drawing in over its window and then
-  // staying; there is no loop back to an empty canvas. It is bounded at both
-  // ends: reverse rewinds only as far as the start (0), and forward stops the
-  // instant the last path has fully drawn (endClock), so time never runs on past
-  // a finished drawing.
-  clock += dt * rate * TENTHS_PER_SECOND;
-  clock = clamp(clock, 0, drawing.endClock);
+  if (drawing) {
+    clock += dt * rate * TENTHS_PER_SECOND;
+    clock = clamp(clock, 0, drawing.endClock);
+  }
   render();
   requestAnimationFrame(frame);
 }
 
-// Match the backing store to the element's CSS size (× device pixel ratio) so
-// the drawing stays crisp; only touched when the size actually changes.
 function ensureSize() {
   const dpr = window.devicePixelRatio || 1;
   const w = Math.round(canvas.clientWidth * dpr);
@@ -105,8 +92,6 @@ function ensureSize() {
   }
 }
 
-// Find the page's canvas, which Lustre can add to the page after the first drawing
-// arrives. Returns whether it is there.
 function findCanvas() {
   const el = document.getElementById("animation-canvas");
   if (!el) {
@@ -124,36 +109,31 @@ function findCanvas() {
 }
 
 function render() {
-  if (!findCanvas()) return;
+  if (!findCanvas() || !drawing) return;
   ensureSize();
   const w = canvas.width;
   const h = canvas.height;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, w, h);
-  // Draw functions work in a 0..1000 world centred on the origin: scale it to
-  // fill the canvas and translate (0, 0) to the middle, so positive coordinates
-  // run toward the bottom-right corner.
+  if (lightPaint) {
+    // Long-exposure: gently fade prior ink, then add new strokes.
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "rgba(10, 10, 20, 0.085)";
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = "lighter";
+  } else {
+    ctx.globalCompositeOperation = "source-over";
+    ctx.clearRect(0, 0, w, h);
+  }
   ctx.setTransform(w / 1000, 0, 0, h / 1000, w / 2, h / 2);
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   for (const p of drawing.paths) {
-    // Each path is revealed by a parameter u ∈ [0, 1] that advances at a steady
-    // rate. A path is complete once u reaches 1.
     const u = penU(p);
-    // `u` clamps to 0 both before a path starts and at the very instant it
-    // does, so it can't tell "not yet" from "just begun". Gate on the start
-    // time instead, so a just-begun path is shown at rest at u = 0
-    // rather than staying hidden until the clock advances.
-    if (clock >= p.start) {
-      drawUpToU(p, u);
-    }
+    if (clock >= p.start) drawUpToU(p, u);
   }
+  ctx.globalCompositeOperation = "source-over";
 }
 
-// How much of a path is revealed now: its parameter u ∈ [0, 1], advancing
-// linearly from its start time to its end time — 0 before it starts, 1 once
-// done. A path with no positive duration (end ≤ start) appears complete the
-// moment it starts.
 function penU(p) {
   const duration = p.end - p.start;
   if (duration <= 0) return clock >= p.start ? 1 : 0;
@@ -165,13 +145,32 @@ function clamp(x, lo, hi) {
   return x < lo ? lo : x > hi ? hi : x;
 }
 
-// Stroke the first `u` fraction of a path's polyline, interpolating the final
-// partial segment so the curve reveals smoothly rather than a vertex at a time.
-// Filled polygons fill once mostly revealed; glow/dash styles decorate the stroke.
+function lerpColor(a, b, t) {
+  // Prefer hsl(...) strings from render.gleam: lerp the hue number.
+  const ha = /hsl\((\d+)/.exec(a);
+  const hb = /hsl\((\d+)/.exec(b);
+  if (ha && hb) {
+    const h = Number(ha[1]) + (Number(hb[1]) - Number(ha[1])) * t;
+    return `hsl(${((h % 360) + 360) % 360}, 72%, 62%)`;
+  }
+  return t < 0.5 ? a : b;
+}
+
 function drawUpToU(p, u) {
   const pts = p.pts;
   const count = pts.length / 2;
+  if (count < 1) return;
+  if (p.sparkle) {
+    drawSparkles(p, u);
+    return;
+  }
   if (count < 2) return;
+
+  if (p.pressure || p.colorEnd) {
+    drawSegmented(p, u);
+    return;
+  }
+
   const segs = count - 1;
   const f = u * segs;
   const k = Math.min(segs, Math.floor(f));
@@ -201,7 +200,7 @@ function drawUpToU(p, u) {
 
   if (p.fill && u >= 0.98) {
     ctx.closePath();
-    ctx.globalAlpha = 0.55;
+    ctx.globalAlpha = lightPaint ? 0.35 : 0.55;
     ctx.fill();
     ctx.globalAlpha = 1;
   }
@@ -211,3 +210,62 @@ function drawUpToU(p, u) {
   ctx.shadowColor = "transparent";
 }
 
+function drawSegmented(p, u) {
+  const pts = p.pts;
+  const count = pts.length / 2;
+  const segs = count - 1;
+  const last = Math.max(0, Math.floor(u * segs - 1e-9));
+  for (let i = 0; i <= last && i < segs; i++) {
+    const t0 = i / segs;
+    const t1 = (i + 1) / segs;
+    const local = i < last ? 1 : clamp((u - t0) / (t1 - t0 || 1), 0, 1);
+    if (local <= 0) continue;
+    const ax = pts[2 * i];
+    const ay = pts[2 * i + 1];
+    const bx = pts[2 * i + 2];
+    const by = pts[2 * i + 3];
+    const x = ax + (bx - ax) * local;
+    const y = ay + (by - ay) * local;
+    const mid = (t0 + t1) / 2;
+    const thickness = p.pressure
+      ? p.thickness * (0.35 + 1.4 * Math.sin(Math.PI * mid))
+      : p.thickness;
+    const color = p.colorEnd ? lerpColor(p.color, p.colorEnd, mid) : p.color;
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(x, y);
+    ctx.lineWidth = thickness;
+    ctx.strokeStyle = color;
+    if (p.glow) {
+      ctx.shadowBlur = Math.max(6, thickness * 2.5);
+      ctx.shadowColor = color;
+    }
+    ctx.stroke();
+  }
+  ctx.shadowBlur = 0;
+  ctx.shadowColor = "transparent";
+}
+
+function drawSparkles(p, u) {
+  const pts = p.pts;
+  const count = pts.length / 2;
+  const last = Math.max(0, Math.floor(u * (count - 1)));
+  for (let i = 0; i <= last; i++) {
+    const x = pts[2 * i];
+    const y = pts[2 * i + 1];
+    // Jitter so stipples feel like dust, not a dotted polyline.
+    const jx = ((i * 37) % 7) - 3;
+    const jy = ((i * 53) % 7) - 3;
+    const r = Math.max(1.2, p.thickness * (0.6 + ((i * 13) % 5) * 0.15));
+    ctx.beginPath();
+    ctx.arc(x + jx, y + jy, r, 0, Math.PI * 2);
+    ctx.fillStyle = p.color;
+    if (p.glow || lightPaint) {
+      ctx.shadowBlur = r * 4;
+      ctx.shadowColor = p.color;
+    }
+    ctx.fill();
+  }
+  ctx.shadowBlur = 0;
+  ctx.shadowColor = "transparent";
+}

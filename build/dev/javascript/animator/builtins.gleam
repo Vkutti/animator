@@ -35,6 +35,8 @@ fn builtins() -> Bindings {
   dict.from_list([
     builtin("random", 2, builtin_random),
     builtin("abs", 1, builtin_abs),
+    builtin("complement", 1, builtin_complement),
+    builtin("triad", 1, builtin_triad),
     builtin("==", 2, builtin_eq),
     builtin("!=", 2, builtin_not_eq),
     // The parser only calls these once it has evaluated the left side to decide
@@ -225,6 +227,36 @@ fn builtin_abs(args: List(Value)) -> Result(Value, EvalError) {
   case args {
     [VInt(n)] -> Ok(VInt(int.absolute_value(n)))
     _ -> expects("abs", "one int")
+  }
+}
+
+// Opposite hue on the colour wheel (hue + 180, wrapped into 0..359).
+fn builtin_complement(args: List(Value)) -> Result(Value, EvalError) {
+  case args {
+    [VInt(hue)] -> Ok(VInt(wrap_hue(hue + 180)))
+    _ -> expects("complement", "one int hue")
+  }
+}
+
+// Three equally spaced hues: [hue, hue+120, hue+240].
+fn builtin_triad(args: List(Value)) -> Result(Value, EvalError) {
+  case args {
+    [VInt(hue)] ->
+      Ok(
+        VList([
+          VInt(wrap_hue(hue)),
+          VInt(wrap_hue(hue + 120)),
+          VInt(wrap_hue(hue + 240)),
+        ]),
+      )
+    _ -> expects("triad", "one int hue")
+  }
+}
+
+fn wrap_hue(hue: Int) -> Int {
+  case int.modulo(hue, by: 360) {
+    Ok(h) -> h
+    Error(_) -> 0
   }
 }
 

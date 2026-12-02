@@ -5,3 +5,11 @@ export function sin(x) {
 export function cos(x) {
   return Math.cos(x);
 }
+
+export function atan2(y, x) {
+  return Math.atan2(y, x);
+}
+
+export function sqrt(x) {
+  return Math.sqrt(x);
+}

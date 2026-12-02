@@ -32,7 +32,7 @@ import * as $shape from "./shape.mjs";
 const FILEPATH = "src/app.gleam";
 
 export class Model extends $CustomType {
-  constructor(source, code_open, error_text, shape_slider, speed_input, paused, kaleidoscope, drawings, current) {
+  constructor(source, code_open, error_text, shape_slider, speed_input, paused, kaleidoscope, echoes, polar_warp, light_paint, drawings, current) {
     super();
     this.source = source;
     this.code_open = code_open;
@@ -41,11 +41,14 @@ export class Model extends $CustomType {
     this.speed_input = speed_input;
     this.paused = paused;
     this.kaleidoscope = kaleidoscope;
+    this.echoes = echoes;
+    this.polar_warp = polar_warp;
+    this.light_paint = light_paint;
     this.drawings = drawings;
     this.current = current;
   }
 }
-export const Model$Model = (source, code_open, error_text, shape_slider, speed_input, paused, kaleidoscope, drawings, current) =>
+export const Model$Model = (source, code_open, error_text, shape_slider, speed_input, paused, kaleidoscope, echoes, polar_warp, light_paint, drawings, current) =>
   new Model(source,
   code_open,
   error_text,
@@ -53,6 +56,9 @@ export const Model$Model = (source, code_open, error_text, shape_slider, speed_i
   speed_input,
   paused,
   kaleidoscope,
+  echoes,
+  polar_warp,
+  light_paint,
   drawings,
   current);
 export const Model$isModel = (value) => value instanceof Model;
@@ -70,10 +76,16 @@ export const Model$Model$paused = (value) => value.paused;
 export const Model$Model$5 = (value) => value.paused;
 export const Model$Model$kaleidoscope = (value) => value.kaleidoscope;
 export const Model$Model$6 = (value) => value.kaleidoscope;
+export const Model$Model$echoes = (value) => value.echoes;
+export const Model$Model$7 = (value) => value.echoes;
+export const Model$Model$polar_warp = (value) => value.polar_warp;
+export const Model$Model$8 = (value) => value.polar_warp;
+export const Model$Model$light_paint = (value) => value.light_paint;
+export const Model$Model$9 = (value) => value.light_paint;
 export const Model$Model$drawings = (value) => value.drawings;
-export const Model$Model$7 = (value) => value.drawings;
+export const Model$Model$10 = (value) => value.drawings;
 export const Model$Model$current = (value) => value.current;
-export const Model$Model$8 = (value) => value.current;
+export const Model$Model$11 = (value) => value.current;
 
 export class SetCode extends $CustomType {
   constructor($0) {
@@ -121,6 +133,32 @@ export const Msg$isSetKaleidoscope = (value) =>
   value instanceof SetKaleidoscope;
 export const Msg$SetKaleidoscope$0 = (value) => value[0];
 
+export class SetEchoes extends $CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+export const Msg$SetEchoes = ($0) => new SetEchoes($0);
+export const Msg$isSetEchoes = (value) => value instanceof SetEchoes;
+export const Msg$SetEchoes$0 = (value) => value[0];
+
+export class SetPolarWarp extends $CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+export const Msg$SetPolarWarp = ($0) => new SetPolarWarp($0);
+export const Msg$isSetPolarWarp = (value) => value instanceof SetPolarWarp;
+export const Msg$SetPolarWarp$0 = (value) => value[0];
+
+export class ToggleLightPaint extends $CustomType {}
+export const Msg$ToggleLightPaint$const = new ToggleLightPaint();
+export const Msg$ToggleLightPaint = () => Msg$ToggleLightPaint$const;
+export const Msg$isToggleLightPaint = (value) =>
+  value instanceof ToggleLightPaint;
+
 export class SelectDrawing extends $CustomType {
   constructor($0) {
     super();
@@ -161,12 +199,12 @@ const new_drawing = "new";
  * Your app's public address, once you've deployed it in Problem 13, such as
  * "https://your-username.github.io/animator/".
  */
-export const public_url = "";
+export const public_url = "https://Vkutti.github.io/animator/";
 
 /**
  * Set to True if you would like your app's URL included in the course gallery.
  */
-export const include_app_in_gallery = false;
+export const include_app_in_gallery = true;
 
 /**
  * A link to your video from Problem 14, which anyone with the link can watch.
@@ -198,6 +236,9 @@ export function init(_) {
       "1",
       false,
       1,
+      0,
+      0,
+      false,
       library.drawings,
       library.current,
     ),
@@ -206,6 +247,7 @@ export function init(_) {
         $effect.from(
           (_) => {
             $render.set_speed(1.0);
+            $render.set_light_paint(false);
             return $render.reset_clock();
           },
         ),
@@ -271,17 +313,47 @@ function mirror_sectors(paths, sectors) {
   );
 }
 
-function render_paths(paths, sectors) {
+function echo_indexes(echoes) {
+  return sector_indexes_loop(0, echoes + 1, $List$Empty$const);
+}
+
+function apply_echoes(paths, echoes) {
+  let $ = echoes <= 0;
+  if ($) {
+    return paths;
+  } else {
+    return $list.flat_map(
+      echo_indexes(echoes),
+      (i) => {
+        let shift = $int.to_float(i) * 6.0;
+        let hue = i * 28;
+        return $list.map(
+          paths,
+          (path) => { return $render.echo_path(path, shift, hue); },
+        );
+      },
+    );
+  }
+}
+
+function render_paths(model, paths) {
   let base = $list.map(
     paths,
     (path) => { return $render.render_path(path, stroke); },
   );
-  let $ = sectors <= 1;
+  let echoed = apply_echoes(base, model.echoes);
+  let _block;
+  let $ = model.kaleidoscope <= 1;
   if ($) {
-    return base;
+    _block = echoed;
   } else {
-    return mirror_sectors(base, sectors);
+    _block = mirror_sectors(echoed, model.kaleidoscope);
   }
+  let mirrored = _block;
+  return $list.map(
+    mirrored,
+    (path) => { return $render.polar_warp_path(path, model.polar_warp); },
+  );
 }
 
 function snap_kaleidoscope(n) {
@@ -306,7 +378,7 @@ function show_drawing(model, paths, restart) {
       } else {
         undefined;
       }
-      return $render.set_drawing(render_paths(paths, model.kaleidoscope));
+      return $render.set_drawing(render_paths(model, paths));
     },
   );
 }
@@ -337,6 +409,9 @@ function apply_program(model, restart) {
       model.speed_input,
       model.paused,
       model.kaleidoscope,
+      model.echoes,
+      model.polar_warp,
+      model.light_paint,
       model.drawings,
       model.current,
     );
@@ -352,6 +427,9 @@ function apply_program(model, restart) {
         model.speed_input,
         model.paused,
         model.kaleidoscope,
+        model.echoes,
+        model.polar_warp,
+        model.light_paint,
         model.drawings,
         model.current,
       ),
@@ -393,6 +471,9 @@ function remember(model, source) {
     model.speed_input,
     model.paused,
     model.kaleidoscope,
+    model.echoes,
+    model.polar_warp,
+    model.light_paint,
     drawings,
     model.current,
   );
@@ -414,6 +495,9 @@ function open_named(model, name) {
         model.speed_input,
         model.paused,
         model.kaleidoscope,
+        model.echoes,
+        model.polar_warp,
+        model.light_paint,
         model.drawings,
         name,
       );
@@ -483,6 +567,9 @@ export function update(model, msg) {
         model.speed_input,
         model.paused,
         model.kaleidoscope,
+        model.echoes,
+        model.polar_warp,
+        model.light_paint,
         model.drawings,
         model.current,
       ),
@@ -502,6 +589,9 @@ export function update(model, msg) {
           model.speed_input,
           model.paused,
           model.kaleidoscope,
+          model.echoes,
+          model.polar_warp,
+          model.light_paint,
           model.drawings,
           model.current,
         ),
@@ -524,6 +614,9 @@ export function update(model, msg) {
           raw,
           false,
           model.kaleidoscope,
+          model.echoes,
+          model.polar_warp,
+          model.light_paint,
           model.drawings,
           model.current,
         ),
@@ -546,6 +639,9 @@ export function update(model, msg) {
           model.speed_input,
           model.paused,
           snap_kaleidoscope(n),
+          model.echoes,
+          model.polar_warp,
+          model.light_paint,
           model.drawings,
           model.current,
         ),
@@ -554,6 +650,92 @@ export function update(model, msg) {
     } else {
       return [model, $effect.none()];
     }
+  } else if (msg instanceof SetEchoes) {
+    let raw = msg[0];
+    let $ = $int.parse(raw);
+    if ($ instanceof Ok) {
+      let n = $[0];
+      return apply_program(
+        new Model(
+          model.source,
+          model.code_open,
+          model.error_text,
+          model.shape_slider,
+          model.speed_input,
+          model.paused,
+          model.kaleidoscope,
+          $int.clamp(n, 0, 5),
+          model.polar_warp,
+          model.light_paint,
+          model.drawings,
+          model.current,
+        ),
+        false,
+      );
+    } else {
+      return [model, $effect.none()];
+    }
+  } else if (msg instanceof SetPolarWarp) {
+    let raw = msg[0];
+    let $ = $int.parse(raw);
+    if ($ instanceof Ok) {
+      let n = $[0];
+      return apply_program(
+        new Model(
+          model.source,
+          model.code_open,
+          model.error_text,
+          model.shape_slider,
+          model.speed_input,
+          model.paused,
+          model.kaleidoscope,
+          model.echoes,
+          $int.clamp(n, 0, 100),
+          model.light_paint,
+          model.drawings,
+          model.current,
+        ),
+        false,
+      );
+    } else {
+      return [model, $effect.none()];
+    }
+  } else if (msg instanceof ToggleLightPaint) {
+    let on = !model.light_paint;
+    let model$1 = new Model(
+      model.source,
+      model.code_open,
+      model.error_text,
+      model.shape_slider,
+      model.speed_input,
+      model.paused,
+      model.kaleidoscope,
+      model.echoes,
+      model.polar_warp,
+      on,
+      model.drawings,
+      model.current,
+    );
+    return [
+      model$1,
+      $effect.batch(
+        listPrepend(
+          $effect.from((_) => { return $render.set_light_paint(on); }),
+          listPrepend(
+            (() => {
+              let $ = run_source(model$1.shape_slider, model$1.source);
+              if ($ instanceof Ok) {
+                let paths = $[0];
+                return show_drawing(model$1, paths, false);
+              } else {
+                return $effect.none();
+              }
+            })(),
+            $List$Empty$const,
+          ),
+        ),
+      ),
+    ];
   } else if (msg instanceof SelectDrawing) {
     let choice = msg[0];
     let $ = choice === new_drawing;
@@ -595,6 +777,9 @@ export function update(model, msg) {
             model.speed_input,
             model.paused,
             model.kaleidoscope,
+            model.echoes,
+            model.polar_warp,
+            model.light_paint,
             $list.append(
               model.drawings,
               listPrepend([name, starter_code], $List$Empty$const),
@@ -617,6 +802,9 @@ export function update(model, msg) {
           model.speed_input,
           false,
           model.kaleidoscope,
+          model.echoes,
+          model.polar_warp,
+          model.light_paint,
           model.drawings,
           model.current,
         ),
@@ -632,6 +820,9 @@ export function update(model, msg) {
           model.speed_input,
           true,
           model.kaleidoscope,
+          model.echoes,
+          model.polar_warp,
+          model.light_paint,
           model.drawings,
           model.current,
         ),
@@ -1043,7 +1234,196 @@ function view_toolbar(model) {
                 ),
               ),
             ),
-            listPrepend(view_playback(model), $List$Empty$const),
+            listPrepend(
+              $html.label(
+                listPrepend($attr.class$("control"), $List$Empty$const),
+                listPrepend(
+                  $html.span(
+                    listPrepend(
+                      $attr.class$("control-label"),
+                      $List$Empty$const,
+                    ),
+                    listPrepend($html.text("Echoes"), $List$Empty$const),
+                  ),
+                  listPrepend(
+                    $html.input(
+                      listPrepend(
+                        $attr.type_("range"),
+                        listPrepend(
+                          $attr.min("0"),
+                          listPrepend(
+                            $attr.max("5"),
+                            listPrepend(
+                              $attr.step("1"),
+                              listPrepend(
+                                $attr.value($int.to_string(model.echoes)),
+                                listPrepend(
+                                  $attr.attribute(
+                                    "data-test-id",
+                                    "echoes-slider",
+                                  ),
+                                  listPrepend(
+                                    $attr.attribute(
+                                      "aria-label",
+                                      "Echo delay count",
+                                    ),
+                                    listPrepend(
+                                      $event.on_input(
+                                        (var0) => { return new SetEchoes(var0); },
+                                      ),
+                                      listPrepend(
+                                        $event.on_change(
+                                          (var0) => {
+                                            return new SetEchoes(var0);
+                                          },
+                                        ),
+                                        $List$Empty$const,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    listPrepend(
+                      $html.span(
+                        listPrepend(
+                          $attr.class$("control-value"),
+                          $List$Empty$const,
+                        ),
+                        listPrepend(
+                          $html.text($int.to_string(model.echoes)),
+                          $List$Empty$const,
+                        ),
+                      ),
+                      $List$Empty$const,
+                    ),
+                  ),
+                ),
+              ),
+              listPrepend(
+                $html.label(
+                  listPrepend($attr.class$("control"), $List$Empty$const),
+                  listPrepend(
+                    $html.span(
+                      listPrepend(
+                        $attr.class$("control-label"),
+                        $List$Empty$const,
+                      ),
+                      listPrepend($html.text("Warp"), $List$Empty$const),
+                    ),
+                    listPrepend(
+                      $html.input(
+                        listPrepend(
+                          $attr.type_("range"),
+                          listPrepend(
+                            $attr.min("0"),
+                            listPrepend(
+                              $attr.max("100"),
+                              listPrepend(
+                                $attr.step("1"),
+                                listPrepend(
+                                  $attr.value($int.to_string(model.polar_warp)),
+                                  listPrepend(
+                                    $attr.attribute(
+                                      "data-test-id",
+                                      "polar-warp-slider",
+                                    ),
+                                    listPrepend(
+                                      $attr.attribute(
+                                        "aria-label",
+                                        "Polar warp strength",
+                                      ),
+                                      listPrepend(
+                                        $event.on_input(
+                                          (var0) => {
+                                            return new SetPolarWarp(var0);
+                                          },
+                                        ),
+                                        listPrepend(
+                                          $event.on_change(
+                                            (var0) => {
+                                              return new SetPolarWarp(var0);
+                                            },
+                                          ),
+                                          $List$Empty$const,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      listPrepend(
+                        $html.span(
+                          listPrepend(
+                            $attr.class$("control-value"),
+                            $List$Empty$const,
+                          ),
+                          listPrepend(
+                            $html.text($int.to_string(model.polar_warp)),
+                            $List$Empty$const,
+                          ),
+                        ),
+                        $List$Empty$const,
+                      ),
+                    ),
+                  ),
+                ),
+                listPrepend(
+                  $html.button(
+                    listPrepend(
+                      $attr.type_("button"),
+                      listPrepend(
+                        $attr.class$(
+                          (() => {
+                            let $ = model.light_paint;
+                            if ($) {
+                              return "icon-btn active-toggle";
+                            } else {
+                              return "icon-btn";
+                            }
+                          })(),
+                        ),
+                        listPrepend(
+                          $attr.attribute("data-test-id", "light-paint-toggle"),
+                          listPrepend(
+                            $attr.attribute(
+                              "title",
+                              "Light painting / long exposure",
+                            ),
+                            listPrepend(
+                              $event.on_click(Msg$ToggleLightPaint$const),
+                              $List$Empty$const,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    listPrepend(
+                      $html.text(
+                        (() => {
+                          let $ = model.light_paint;
+                          if ($) {
+                            return "Paint On";
+                          } else {
+                            return "Paint Off";
+                          }
+                        })(),
+                      ),
+                      $List$Empty$const,
+                    ),
+                  ),
+                  listPrepend(view_playback(model), $List$Empty$const),
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -1089,15 +1469,15 @@ export function main() {
       "let_assert",
       FILEPATH,
       "app",
-      564,
+      685,
       "main",
       "Pattern match failed, no pattern matched the value.",
       {
         value: $,
-        start: 17171,
-        end: 17220,
-        pattern_start: 17182,
-        pattern_end: 17187
+        start: 20796,
+        end: 20845,
+        pattern_start: 20807,
+        pattern_end: 20812
       }
     )
   }

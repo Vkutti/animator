@@ -429,6 +429,58 @@ function builtin_eq(args) {
   }
 }
 
+function wrap_hue(hue) {
+  let $ = $int.modulo(hue, 360);
+  if ($ instanceof Ok) {
+    let h = $[0];
+    return h;
+  } else {
+    return 0;
+  }
+}
+
+function builtin_triad(args) {
+  if (args instanceof $Empty) {
+    return expects("triad", "one int hue");
+  } else if (args.tail instanceof $Empty) {
+    let $ = args.head;
+    if ($ instanceof VInt) {
+      let hue = $[0];
+      return new Ok(
+        new VList(
+          listPrepend(
+            new VInt(wrap_hue(hue)),
+            listPrepend(
+              new VInt(wrap_hue(hue + 120)),
+              listPrepend(new VInt(wrap_hue(hue + 240)), $List$Empty$const),
+            ),
+          ),
+        ),
+      );
+    } else {
+      return expects("triad", "one int hue");
+    }
+  } else {
+    return expects("triad", "one int hue");
+  }
+}
+
+function builtin_complement(args) {
+  if (args instanceof $Empty) {
+    return expects("complement", "one int hue");
+  } else if (args.tail instanceof $Empty) {
+    let $ = args.head;
+    if ($ instanceof VInt) {
+      let hue = $[0];
+      return new Ok(new VInt(wrap_hue(hue + 180)));
+    } else {
+      return expects("complement", "one int hue");
+    }
+  } else {
+    return expects("complement", "one int hue");
+  }
+}
+
 function builtin_abs(args) {
   if (args instanceof $Empty) {
     return expects("abs", "one int");
@@ -490,32 +542,47 @@ function builtins() {
       listPrepend(
         builtin("abs", 1, builtin_abs),
         listPrepend(
-          builtin("==", 2, builtin_eq),
+          builtin("complement", 1, builtin_complement),
           listPrepend(
-            builtin("!=", 2, builtin_not_eq),
+            builtin("triad", 1, builtin_triad),
             listPrepend(
-              bool_op("&&", (x, y) => { return x && y; }),
+              builtin("==", 2, builtin_eq),
               listPrepend(
-                bool_op("||", (x, y) => { return x || y; }),
+                builtin("!=", 2, builtin_not_eq),
                 listPrepend(
-                  int_op("+", (x, y) => { return x + y; }),
+                  bool_op("&&", (x, y) => { return x && y; }),
                   listPrepend(
-                    int_op("-", (x, y) => { return x - y; }),
+                    bool_op("||", (x, y) => { return x || y; }),
                     listPrepend(
-                      int_op("*", (x, y) => { return x * y; }),
+                      int_op("+", (x, y) => { return x + y; }),
                       listPrepend(
-                        int_op("/", (x, y) => { return divideInt(x, y); }),
+                        int_op("-", (x, y) => { return x - y; }),
                         listPrepend(
-                          int_op("%", (x, y) => { return remainderInt(x, y); }),
+                          int_op("*", (x, y) => { return x * y; }),
                           listPrepend(
-                            int_cmp("<", (x, y) => { return x < y; }),
+                            int_op("/", (x, y) => { return divideInt(x, y); }),
                             listPrepend(
-                              int_cmp(">", (x, y) => { return x > y; }),
+                              int_op(
+                                "%",
+                                (x, y) => { return remainderInt(x, y); },
+                              ),
                               listPrepend(
-                                int_cmp("<=", (x, y) => { return x <= y; }),
+                                int_cmp("<", (x, y) => { return x < y; }),
                                 listPrepend(
-                                  int_cmp(">=", (x, y) => { return x >= y; }),
-                                  $list.append(constructors(), list_builtins()),
+                                  int_cmp(">", (x, y) => { return x > y; }),
+                                  listPrepend(
+                                    int_cmp("<=", (x, y) => { return x <= y; }),
+                                    listPrepend(
+                                      int_cmp(
+                                        ">=",
+                                        (x, y) => { return x >= y; },
+                                      ),
+                                      $list.append(
+                                        constructors(),
+                                        list_builtins(),
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),

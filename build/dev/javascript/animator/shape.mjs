@@ -177,6 +177,96 @@ export const Shape$FilledPolygon$0 = (value) => value.points;
 export const Shape$FilledPolygon$hue = (value) => value.hue;
 export const Shape$FilledPolygon$1 = (value) => value.hue;
 
+export class SparkLine extends $CustomType {
+  constructor(start, end, hue, density) {
+    super();
+    this.start = start;
+    this.end = end;
+    this.hue = hue;
+    this.density = density;
+  }
+}
+export const Shape$SparkLine = (start, end, hue, density) =>
+  new SparkLine(start, end, hue, density);
+export const Shape$isSparkLine = (value) => value instanceof SparkLine;
+export const Shape$SparkLine$start = (value) => value.start;
+export const Shape$SparkLine$0 = (value) => value.start;
+export const Shape$SparkLine$end = (value) => value.end;
+export const Shape$SparkLine$1 = (value) => value.end;
+export const Shape$SparkLine$hue = (value) => value.hue;
+export const Shape$SparkLine$2 = (value) => value.hue;
+export const Shape$SparkLine$density = (value) => value.density;
+export const Shape$SparkLine$3 = (value) => value.density;
+
+export class DustArc extends $CustomType {
+  constructor(center, radius, start_deg, end_deg, hue, density) {
+    super();
+    this.center = center;
+    this.radius = radius;
+    this.start_deg = start_deg;
+    this.end_deg = end_deg;
+    this.hue = hue;
+    this.density = density;
+  }
+}
+export const Shape$DustArc = (center, radius, start_deg, end_deg, hue, density) =>
+  new DustArc(center, radius, start_deg, end_deg, hue, density);
+export const Shape$isDustArc = (value) => value instanceof DustArc;
+export const Shape$DustArc$center = (value) => value.center;
+export const Shape$DustArc$0 = (value) => value.center;
+export const Shape$DustArc$radius = (value) => value.radius;
+export const Shape$DustArc$1 = (value) => value.radius;
+export const Shape$DustArc$start_deg = (value) => value.start_deg;
+export const Shape$DustArc$2 = (value) => value.start_deg;
+export const Shape$DustArc$end_deg = (value) => value.end_deg;
+export const Shape$DustArc$3 = (value) => value.end_deg;
+export const Shape$DustArc$hue = (value) => value.hue;
+export const Shape$DustArc$4 = (value) => value.hue;
+export const Shape$DustArc$density = (value) => value.density;
+export const Shape$DustArc$5 = (value) => value.density;
+
+export class Ribbon extends $CustomType {
+  constructor(start, end, hue_a, hue_b, width) {
+    super();
+    this.start = start;
+    this.end = end;
+    this.hue_a = hue_a;
+    this.hue_b = hue_b;
+    this.width = width;
+  }
+}
+export const Shape$Ribbon = (start, end, hue_a, hue_b, width) =>
+  new Ribbon(start, end, hue_a, hue_b, width);
+export const Shape$isRibbon = (value) => value instanceof Ribbon;
+export const Shape$Ribbon$start = (value) => value.start;
+export const Shape$Ribbon$0 = (value) => value.start;
+export const Shape$Ribbon$end = (value) => value.end;
+export const Shape$Ribbon$1 = (value) => value.end;
+export const Shape$Ribbon$hue_a = (value) => value.hue_a;
+export const Shape$Ribbon$2 = (value) => value.hue_a;
+export const Shape$Ribbon$hue_b = (value) => value.hue_b;
+export const Shape$Ribbon$3 = (value) => value.hue_b;
+export const Shape$Ribbon$width = (value) => value.width;
+export const Shape$Ribbon$4 = (value) => value.width;
+
+export class PressureLine extends $CustomType {
+  constructor(start, end, hue) {
+    super();
+    this.start = start;
+    this.end = end;
+    this.hue = hue;
+  }
+}
+export const Shape$PressureLine = (start, end, hue) =>
+  new PressureLine(start, end, hue);
+export const Shape$isPressureLine = (value) => value instanceof PressureLine;
+export const Shape$PressureLine$start = (value) => value.start;
+export const Shape$PressureLine$0 = (value) => value.start;
+export const Shape$PressureLine$end = (value) => value.end;
+export const Shape$PressureLine$1 = (value) => value.end;
+export const Shape$PressureLine$hue = (value) => value.hue;
+export const Shape$PressureLine$2 = (value) => value.hue;
+
 export class Path extends $CustomType {
   constructor(shape, start, end, thickness) {
     super();

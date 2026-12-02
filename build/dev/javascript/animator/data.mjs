@@ -8,6 +8,7 @@ import {
   storageSet as storage_set,
   promptDrawingName as prompt_drawing_name,
 } from "./data_ffi.mjs";
+import * as $demos from "./demos.mjs";
 import * as $examples from "./examples.mjs";
 import {
   Ok,
@@ -39,14 +40,32 @@ const format_version = "animator-library-v1";
 
 const storage_key = "animator-library";
 
-function examples_library() {
-  let $ = $examples.all;
-  if ($ instanceof $Empty) {
+function starter_library() {
+  let drawings = $list.append($examples.all, $demos.all);
+  if (drawings instanceof $Empty) {
     return new Library("", $List$Empty$const);
   } else {
-    let name = $.head[0];
-    return new Library(name, $examples.all);
+    let name = drawings.head[0];
+    return new Library(name, drawings);
   }
+}
+
+function ensure_demos(library) {
+  let drawings = $list.fold(
+    $demos.all,
+    library.drawings,
+    (acc, demo) => {
+      let name = demo[0];
+      let source = demo[1];
+      let $ = $list.key_find(acc, name);
+      if ($ instanceof Ok) {
+        return acc;
+      } else {
+        return $list.append(acc, listPrepend([name, source], $List$Empty$const));
+      }
+    },
+  );
+  return new Library(library.current, drawings);
 }
 
 function read_line(raw) {
@@ -148,6 +167,8 @@ function decode_library(raw) {
 /**
  * The library last saved in this browser, or the built-in examples when nothing
  * usable is stored. `current` is always the name of one of `drawings`.
+ * Demo drawings from demos.gleam are merged in when missing, so the video
+ * showcase stays available even after an older library was saved.
  */
 export function load_library() {
   let $ = storage_get(storage_key);
@@ -156,12 +177,12 @@ export function load_library() {
     let $1 = decode_library(raw);
     if ($1 instanceof Ok) {
       let library = $1[0];
-      return library;
+      return ensure_demos(library);
     } else {
-      return examples_library();
+      return starter_library();
     }
   } else {
-    return examples_library();
+    return starter_library();
   }
 }
 

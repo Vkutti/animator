@@ -6,6 +6,7 @@
 //// found in localStorage. A length prefix keeps one drawing's source from being
 //// read as the next drawing's name.
 
+import demos
 import examples
 import gleam/int
 import gleam/list
@@ -43,13 +44,15 @@ pub type Library {
 
 /// The library last saved in this browser, or the built-in examples when nothing
 /// usable is stored. `current` is always the name of one of `drawings`.
+/// Demo drawings from demos.gleam are merged in when missing, so the video
+/// showcase stays available even after an older library was saved.
 pub fn load_library() -> Library {
   case storage_get(storage_key) {
-    Error(_) -> examples_library()
+    Error(_) -> starter_library()
     Ok(raw) ->
       case decode_library(raw) {
-        Ok(library) -> library
-        Error(_) -> examples_library()
+        Ok(library) -> ensure_demos(library)
+        Error(_) -> starter_library()
       }
   }
 }
@@ -64,11 +67,24 @@ pub fn drawing_source(library: Library, name: String) -> Result(String, Nil) {
   list.key_find(library.drawings, name)
 }
 
-fn examples_library() -> Library {
-  case examples.all {
-    [#(name, _), ..] -> Library(current: name, drawings: examples.all)
+fn starter_library() -> Library {
+  let drawings = list.append(examples.all, demos.all)
+  case drawings {
+    [#(name, _), ..] -> Library(current: name, drawings: drawings)
     [] -> Library(current: "", drawings: [])
   }
+}
+
+fn ensure_demos(library: Library) -> Library {
+  let drawings =
+    list.fold(demos.all, library.drawings, fn(acc, demo) {
+      let #(name, source) = demo
+      case list.key_find(acc, name) {
+        Ok(_) -> acc
+        Error(_) -> list.append(acc, [#(name, source)])
+      }
+    })
+  Library(..library, drawings: drawings)
 }
 
 fn encode_library(library: Library) -> String {
@@ -132,8 +148,7 @@ fn read_drawings(
             True -> {
               // slice, not drop_start: on JavaScript drop_start counts UTF-8
               // bytes, so a non-ASCII source would swallow the separator.
-              let rest =
-                string.slice(rest, len, string.length(rest) - len)
+              let rest = string.slice(rest, len, string.length(rest) - len)
               case string.starts_with(rest, "\n") {
                 False -> Error(Nil)
                 True ->
